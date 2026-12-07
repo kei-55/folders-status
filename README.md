@@ -6,6 +6,8 @@ A sidebar mod for the Herdr app. It puts your spaces into folders, nested to any
 
 It is Herdr's own Spaces sidebar with nested folders, tree lines and status counts added.
 
+![folders-status: the two layouts](preview.png)
+
 ```
  Spaces
  projects                      ● 1  ⠋ 1  ○ 3  ❄ 1  ▼   <- sum of everything below
@@ -19,7 +21,7 @@ It is Herdr's own Spaces sidebar with nested folders, tree lines and status coun
  misc                                     ! 1  ○ 2  ▶   <- visible while closed
 ```
 
-All names above are made up. The drawing is a text sketch, not a screenshot.
+All names above are made up. The picture is a drawing of the sidebar, and the sketch is text; neither is a screenshot.
 
 ## What you get
 
@@ -93,7 +95,7 @@ How the 24 hours are counted:
 The app's folder is `~/.config/herdr-app` (or `$HERDR_APP_HOME` if that is set), according to the guide that ships with the app (`AGENTS.md` in that folder). On Windows this is `%USERPROFILE%\.config\herdr-app` (checked on a Windows machine). Use the folder your Herdr app really uses: it is the one that contains `AGENTS.md`, `layouts`, `mods` and `keys.json`.
 
 1. Copy the folder `mods/folders-status` into the app folder's `mods/`.
-2. Copy `layout/folders-status.json` and `layout/folders-status-agents.json` into the app folder's `layouts/` (the folder here is `layout`, the app's is `layouts`).
+2. Copy `layouts/folders-status.json` and `layouts/folders-status-agents.json` into the app folder's `layouts/`.
 3. Press `Ctrl+Shift+L` until the sidebar shows the folder tree.
 
 Do not overwrite anything. Your `layouts/main.json` and `keys.json` stay as they are. If a file or folder with one of these names already exists, stop and check what it is.

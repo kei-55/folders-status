@@ -6,6 +6,8 @@ Herdr アプリのサイドバー用モッドです。Space を何段でも入�
 
 Herdr 標準の Spaces サイドバーに、入れ子のフォルダ・ツリーの線・状態の件数を加えたものです。
 
+![folders-status: 2つのレイアウト](preview.ja.png)
+
 ```
  Spaces
  projects                      ● 1  ⠋ 1  ○ 3  ❄ 1  ▼   <- 下にあるすべての合計
@@ -19,7 +21,7 @@ Herdr 標準の Spaces サイドバーに、入れ子のフォルダ・ツリー
  misc                                     ! 1  ○ 2  ▶   <- 閉じていても見える
 ```
 
-上の名前はすべて架空です。図は文字で描いた見本で、実際の画面ではありません。
+上の名前はすべて架空です。画像はサイドバーを描いた見本、図は文字で描いた見本で、どちらも実際の画面ではありません。
 
 ## できること
 
@@ -93,7 +95,7 @@ Space かフォルダを右クリックして、**Move to folder…** を選び�
 アプリに付いている手引き（アプリのフォルダの `AGENTS.md`）によると、アプリのフォルダは `~/.config/herdr-app` です（`$HERDR_APP_HOME` が設定されていれば、その場所）。Windows では `%USERPROFILE%\.config\herdr-app` です（Windows の実機で確認済み）。実際に Herdr アプリが使っているフォルダを使ってください。`AGENTS.md`・`layouts`・`mods`・`keys.json` が入っているフォルダがそれです。
 
 1. `mods/folders-status` フォルダを、アプリのフォルダの `mods/` にコピーします。
-2. `layout/folders-status.json` と `layout/folders-status-agents.json` を、アプリのフォルダの `layouts/` にコピーします（こちらは `layout`、アプリ側は `layouts` です）。
+2. `layouts/folders-status.json` と `layouts/folders-status-agents.json` を、アプリのフォルダの `layouts/` にコピーします。
 3. サイドバーがフォルダ表示になるまで、`Ctrl+Shift+L` を押します。
 
 何も上書きしないでください。`layouts/main.json` と `keys.json` は、そのまま残ります。同じ名前のファイルやフォルダがすでにある場合は、いったん止めて、それが何かを確かめてください。

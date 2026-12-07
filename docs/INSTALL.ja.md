@@ -10,7 +10,7 @@
 folders-status\
 ├─ mods\
 │   └─ folders-status\               ← (A) フォルダごと
-└─ layout\
+└─ layouts\
     ├─ folders-status.json           ← (B)
     └─ folders-status-agents.json    ← (C)
 ```
@@ -38,9 +38,8 @@ folders-status\
 ```
 コピー元                                  コピー先（アプリのフォルダの中）
 mods\folders-status\               ──→   mods\folders-status\
-layout\folders-status.json         ──→   layouts\folders-status.json
-layout\folders-status-agents.json  ──→   layouts\folders-status-agents.json
-        ↑ こちらは layout                        ↑ こちらは layouts（s が付く）
+layouts\folders-status.json        ──→   layouts\folders-status.json
+layouts\folders-status-agents.json ──→   layouts\folders-status-agents.json
 ```
 
 ### 上書きしてはいけないもの
