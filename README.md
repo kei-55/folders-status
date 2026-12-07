@@ -90,7 +90,7 @@ How the 24 hours are counted:
 
 ## Install
 
-The app's folder is `~/.config/herdr-app` (or `$HERDR_APP_HOME` if that is set), according to the guide that ships with the app (`AGENTS.md` in that folder). **The location on Windows has not been verified by this project.** Use the folder your Herdr app really uses: it is the one that contains `AGENTS.md`, `layouts`, `mods` and `keys.json`. A likely place to look is `%USERPROFILE%\.config\herdr-app`.
+The app's folder is `~/.config/herdr-app` (or `$HERDR_APP_HOME` if that is set), according to the guide that ships with the app (`AGENTS.md` in that folder). On Windows this is `%USERPROFILE%\.config\herdr-app` (checked on a Windows machine). Use the folder your Herdr app really uses: it is the one that contains `AGENTS.md`, `layouts`, `mods` and `keys.json`.
 
 1. Copy the folder `mods/folders-status` into the app folder's `mods/`.
 2. Copy `layout/folders-status.json` and `layout/folders-status-agents.json` into the app folder's `layouts/` (the folder here is `layout`, the app's is `layouts`).
@@ -98,7 +98,7 @@ The app's folder is `~/.config/herdr-app` (or `$HERDR_APP_HOME` if that is set),
 
 Do not overwrite anything. Your `layouts/main.json` and `keys.json` stay as they are. If a file or folder with one of these names already exists, stop and check what it is.
 
-If you have the `herdr-app` command, you can check the mod:
+You can check the mod with the `herdr-app` command (it works on Windows too; if a terminal says the command is not found, that terminal's PATH does not include the app):
 
 ```sh
 herdr-app check ~/.config/herdr-app/mods/folders-status
@@ -148,7 +148,7 @@ The folder and status features added here need no programs and no network reques
 
 ## Status of this project
 
-The mod is built on the Spaces mod of Herdr app 0.1.18. It has not yet been verified on every platform; in particular, do not assume the Windows paths above are right without looking.
+The mod is built on the Spaces mod of Herdr app 0.1.18. It has been tried on Windows. It has not been tried on macOS or Linux.
 
 ## Credits and license
 

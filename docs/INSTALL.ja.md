@@ -17,8 +17,8 @@ folders-status\
 
 ## 1. アプリのフォルダを探す
 
-> **Windows でのアプリのフォルダの場所は、未確認です。**
-> アプリ同梱の手引きでは `~/.config/herdr-app`（環境変数 `HERDR_APP_HOME` があれば、その場所）です。Windows では `%USERPROFILE%\.config\herdr-app` が候補です。
+> Windows では、通常 `%USERPROFILE%\.config\herdr-app` です（Windows の実機で確認済み）。
+> 環境変数 `HERDR_APP_HOME` が設定されていれば、その場所になります（アプリ同梱の手引きによる）。
 
 確かめ方:
 
@@ -81,7 +81,7 @@ layout\folders-status-agents.json  ──→   layouts\folders-status-agents.jso
 
 1. **ファイルの場所** — `mods\folders-status\main.js` がありますか。`mods\folders-status\folders-status\...` のように二重になっていませんか。
 2. **エラーファイル** — アプリのフォルダに `layout.error` ができていれば、中に理由が書かれています（レイアウトが不正なときは、直前の正しい画面のままになります）。
-3. **状態の確認** — `herdr-app` コマンドが使える場合（Windows で使えるかは未確認）:
+3. **状態の確認** — PowerShell で `herdr-app` コマンドを使います（Windows でも使えることを確認済み）。「認識されません」と出る場合は、そのターミナルの PATH にアプリの場所が入っていません。別のターミナルで開いた PowerShell で試してください:
    ```powershell
    herdr-app status
    herdr-app check "$env:USERPROFILE\.config\herdr-app\mods\folders-status"

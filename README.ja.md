@@ -90,7 +90,7 @@ Space かフォルダを右クリックして、**Move to folder…** を選び�
 
 ## 入れ方
 
-アプリに付いている手引き（アプリのフォルダの `AGENTS.md`）によると、アプリのフォルダは `~/.config/herdr-app` です（`$HERDR_APP_HOME` が設定されていれば、その場所）。**Windows での場所は、このプロジェクトでは確かめていません。** 実際に Herdr アプリが使っているフォルダを使ってください。`AGENTS.md`・`layouts`・`mods`・`keys.json` が入っているフォルダがそれです。探す場所としては、`%USERPROFILE%\.config\herdr-app` が有力です。
+アプリに付いている手引き（アプリのフォルダの `AGENTS.md`）によると、アプリのフォルダは `~/.config/herdr-app` です（`$HERDR_APP_HOME` が設定されていれば、その場所）。Windows では `%USERPROFILE%\.config\herdr-app` です（Windows の実機で確認済み）。実際に Herdr アプリが使っているフォルダを使ってください。`AGENTS.md`・`layouts`・`mods`・`keys.json` が入っているフォルダがそれです。
 
 1. `mods/folders-status` フォルダを、アプリのフォルダの `mods/` にコピーします。
 2. `layout/folders-status.json` と `layout/folders-status-agents.json` を、アプリのフォルダの `layouts/` にコピーします（こちらは `layout`、アプリ側は `layouts` です）。
@@ -98,7 +98,7 @@ Space かフォルダを右クリックして、**Move to folder…** を選び�
 
 何も上書きしないでください。`layouts/main.json` と `keys.json` は、そのまま残ります。同じ名前のファイルやフォルダがすでにある場合は、いったん止めて、それが何かを確かめてください。
 
-`herdr-app` コマンドがあれば、モッドを確かめられます。
+`herdr-app` コマンドで、モッドを確かめられます（Windows でも使えます。ターミナルで「見つからない」と出る場合は、そのターミナルの PATH にアプリの場所が入っていません）。
 
 ```sh
 herdr-app check ~/.config/herdr-app/mods/folders-status
@@ -148,7 +148,7 @@ macOS では、Herdr の細いレール表示は Agents 一覧のボタンで広
 
 ## このプロジェクトの状態
 
-Herdr アプリ 0.1.18 の Spaces モッドを土台にしています。すべての環境での動作は、まだ確かめていません。特に、上に書いた Windows のパスは、実際に見て確かめてから使ってください。
+Herdr アプリ 0.1.18 の Spaces モッドを土台にしています。Windows で動作を確かめています。macOS と Linux では、まだ試していません。
 
 ## 謝辞とライセンス
 
