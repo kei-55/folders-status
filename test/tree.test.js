@@ -1,0 +1,341 @@
+// From herdr-folders (https://github.com/chrisggraham/herdr-folders),
+// Copyright (c) 2026 Chris Graham, MIT License (see LICENSE and NOTICE).
+// Added for folders-status: the cases from "stored values" down.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  emptyTree,
+  canMove,
+  move,
+  slotNear,
+  insertFolder,
+  newSpaceSlot,
+  deleteFolder,
+  settle,
+  rowsOf,
+  setFolded,
+  updateFolder,
+  isHex,
+  normalizeTree,
+  normalizePending,
+  adoptedTree,
+  spaceOrder,
+  agentLabel,
+} from "../mods/folders-status/tree.js";
+
+// This computer: folders a (holding b and a local space) and a local space.
+// Machine dev holds folder m and a remote space; m holds another.
+// Machine other holds folder o.
+function sample() {
+  const folder = (name) => ({ name, icon: "mods/workspace-chrome/folder.svg", color: null, folded: false });
+  return {
+    version: 1,
+    folders: { a: folder("a"), b: folder("b"), m: folder("m"), o: folder("o") },
+    machines: {},
+    children: {
+      root: ["folder:a", "machine:dev", "machine:other", "space:l1"],
+      "folder:a": ["folder:b", "space:l2"],
+      "folder:b": [],
+      "machine:dev": ["folder:m", "space:dev/r1"],
+      "folder:m": ["space:dev/r2"],
+      "machine:other": ["folder:o"],
+      "folder:o": [],
+    },
+  };
+}
+
+const keysOf = (nodes) => nodes.map((n) => n.key);
+
+test("canMove: each rule, one row per case", () => {
+  const cases = [
+    ["local space into a folder inside a machine", "space:l1", "folder:m", false],
+    ["local space into a machine", "space:l1", "machine:dev", false],
+    ["local space into a root folder", "space:l1", "folder:a", true],
+    ["remote space out of its machine, to root", "space:dev/r1", "root", false],
+    ["remote space out of its machine, to a root folder", "space:dev/r1", "folder:a", false],
+    ["remote space into another machine's folder", "space:dev/r1", "folder:o", false],
+    ["remote space into a folder inside its machine", "space:dev/r1", "folder:m", true],
+    ["remote space into its machine", "space:dev/r2", "machine:dev", true],
+    ["machine into a folder inside another machine", "machine:dev", "folder:o", false],
+    ["machine into another machine", "machine:dev", "machine:other", false],
+    ["machine into a root-level folder", "machine:dev", "folder:a", true],
+    ["machine to root", "machine:dev", "root", true],
+    ["folder into its own child", "folder:a", "folder:b", false],
+    ["folder into itself", "folder:a", "folder:a", false],
+    ["empty folder into a machine", "folder:b", "machine:dev", true],
+    ["folder holding a local space into a machine", "folder:a", "machine:dev", false],
+    ["folder holding a remote space to root", "folder:m", "root", false],
+    ["folder holding a remote space into its machine", "folder:m", "machine:dev", true],
+    ["folder holding a remote space into another machine", "folder:m", "machine:other", false],
+  ];
+  for (const [name, key, target, expected] of cases) {
+    assert.equal(canMove(sample(), key, target), expected, name);
+  }
+});
+
+test("canMove: a folder holding a machine cannot go inside a machine", () => {
+  const tree = sample();
+  tree.children.root = ["folder:a", "machine:other", "space:l1"];
+  tree.children["folder:a"] = ["machine:dev"];
+  assert.equal(canMove(tree, "folder:a", "machine:other"), false);
+  assert.equal(canMove(tree, "folder:a", "root"), true);
+});
+
+test("move: inserts at an index in another parent", () => {
+  const moved = move(sample(), "space:l1", "folder:a", 0);
+  assert.deepEqual(moved.children["folder:a"], ["space:l1", "folder:b", "space:l2"]);
+  assert.deepEqual(moved.children.root, ["folder:a", "machine:dev", "machine:other"]);
+});
+
+test("move: reorders within the same parent", () => {
+  const tree = sample();
+  tree.children.root = ["space:x", "space:y", "space:z"];
+  assert.deepEqual(move(tree, "space:z", "root", 0).children.root, ["space:z", "space:x", "space:y"]);
+  assert.deepEqual(move(tree, "space:x", "root", 2).children.root, ["space:y", "space:z", "space:x"]);
+  assert.deepEqual(move(tree, "space:x", "root", 1).children.root, ["space:y", "space:x", "space:z"]);
+});
+
+test("move: an index past the end appends; a key in no list is added", () => {
+  const appended = move(sample(), "space:l1", "folder:a", 99);
+  assert.deepEqual(appended.children["folder:a"], ["folder:b", "space:l2", "space:l1"]);
+  const added = move(sample(), "space:new", "folder:a", 1);
+  assert.deepEqual(added.children["folder:a"], ["folder:b", "space:new", "space:l2"]);
+});
+
+test("move: a move canMove refuses changes nothing, and the input is never changed", () => {
+  const tree = sample();
+  const before = structuredClone(tree);
+  assert.deepEqual(move(tree, "space:l1", "folder:m", 0), before);
+  move(tree, "space:l1", "folder:a", 0);
+  assert.deepEqual(tree, before);
+});
+
+test("slotNear: the index before or after a sibling, ignoring the moved key", () => {
+  const tree = sample();
+  tree.children.root = ["space:x", "space:y", "space:z"];
+  assert.equal(slotNear(tree, "root", "space:x", "space:z", "before"), 1);
+  assert.equal(slotNear(tree, "root", "space:x", "space:z", "after"), 2);
+  assert.equal(slotNear(tree, "root", "space:z", "space:x", "before"), 0);
+  assert.equal(slotNear(tree, "root", "space:z", "space:x", "after"), 1);
+  assert.equal(slotNear(tree, "root", "space:x", "space:gone", "before"), 2);
+});
+
+test("deleteFolder: its children go to its parent at its place", () => {
+  const tree = sample();
+  tree.children.root = ["space:x", "folder:a", "space:y"];
+  const after = deleteFolder(tree, "a");
+  assert.deepEqual(after.children.root, ["space:x", "folder:b", "space:l2", "space:y"]);
+  assert.equal("a" in after.folders, false);
+  assert.equal("folder:a" in after.children, false);
+});
+
+test("deleteFolder: a folder inside a machine hands its children to the machine", () => {
+  const after = deleteFolder(sample(), "m");
+  assert.deepEqual(after.children["machine:dev"], ["space:dev/r2", "space:dev/r1"]);
+});
+
+test("deleteFolder: a folder in no list hands its children to the root's end", () => {
+  const tree = sample();
+  tree.children.root = ["machine:dev"];
+  const after = deleteFolder(tree, "a");
+  assert.deepEqual(after.children.root, ["machine:dev", "folder:b", "space:l2"]);
+});
+
+test("newSpaceSlot: before the first subfolder or machine, else last", () => {
+  const tree = sample();
+  tree.children["folder:a"] = ["space:l2", "folder:b", "space:l3", "machine:dev"];
+  assert.equal(newSpaceSlot(tree, "folder:a"), 1);
+  assert.equal(newSpaceSlot(tree, "root"), 0);
+  assert.equal(newSpaceSlot(tree, "folder:m"), 1);
+  assert.equal(newSpaceSlot(tree, "folder:b"), 0);
+  assert.equal(newSpaceSlot(tree, "folder:missing"), 0);
+});
+
+test("insertFolder: goes after the last folder in its parent", () => {
+  const tree = sample();
+  tree.folders.c = { name: "c", icon: "i", color: null, folded: false };
+  tree.children.root = ["space:s", "folder:a", "space:t", "machine:dev", "space:u"];
+  const after = insertFolder(tree, "root", "n", "New folder");
+  assert.deepEqual(after.children.root, ["space:s", "folder:a", "folder:n", "space:t", "machine:dev", "space:u"]);
+  assert.equal(after.folders.n.name, "New folder");
+  assert.equal(after.folders.n.folded, false);
+  assert.deepEqual(after.children["folder:n"], []);
+});
+
+test("insertFolder: with no folder yet, goes first; a machine can be the parent", () => {
+  const tree = emptyTree();
+  tree.children.root = ["space:s"];
+  assert.deepEqual(insertFolder(tree, "root", "n", "New folder").children.root, ["folder:n", "space:s"]);
+  const inMachine = insertFolder(sample(), "machine:dev", "n", "New folder");
+  assert.deepEqual(inMachine.children["machine:dev"], ["folder:m", "folder:n", "space:dev/r1"]);
+});
+
+const known = (spaces, machines = []) => ({ spaces, machines });
+const local = (id) => ({ id, machine: null });
+const remote = (machine, id) => ({ id: `${machine}/${id}`, machine });
+
+test("rowsOf: unplaced spaces and machines go to the end of the root or their machine", () => {
+  const tree = emptyTree();
+  tree.folders.a = { name: "a", icon: "i", color: null, folded: false };
+  tree.children.root = ["folder:a"];
+  const nodes = rowsOf(tree, known([remote("dev", "r1"), local("l1")], ["dev"]));
+  assert.deepEqual(keysOf(nodes), ["folder:a", "space:l1", "machine:dev", "space:dev/r1"]);
+  assert.deepEqual(nodes.map((n) => n.depth), [0, 0, 0, 1]);
+  assert.equal(nodes[3].parent, "machine:dev");
+});
+
+test("rowsOf: a remote space whose machine is in a folder follows the machine", () => {
+  const tree = emptyTree();
+  tree.folders.a = { name: "a", icon: "i", color: null, folded: false };
+  tree.children.root = ["folder:a"];
+  tree.children["folder:a"] = ["machine:dev"];
+  const nodes = rowsOf(tree, known([remote("dev", "r1")], ["dev"]));
+  assert.deepEqual(keysOf(nodes), ["folder:a", "machine:dev", "space:dev/r1"]);
+  assert.deepEqual(nodes.map((n) => n.depth), [0, 1, 2]);
+});
+
+test("rowsOf: keys for things that are gone are skipped and kept", () => {
+  const tree = sample();
+  tree.children.root = ["space:gone", "folder:a", "machine:ghost", "folder:nope", "space:l1"];
+  const nodes = rowsOf(tree, known([local("l1"), local("l2")]));
+  assert.deepEqual(keysOf(nodes), ["folder:a", "folder:b", "space:l2", "space:l1"]);
+  assert.deepEqual(tree.children.root.includes("space:gone"), true);
+  assert.deepEqual(settle(tree, known([local("l1")])).children.root.includes("machine:ghost"), true);
+});
+
+test("rowsOf: a folded folder or machine hides its children", () => {
+  const tree = sample();
+  tree.folders.a.folded = true;
+  tree.machines.dev = { folded: true };
+  const nodes = rowsOf(tree, known([local("l1"), local("l2"), remote("dev", "r1"), remote("dev", "r2")], ["dev", "other"]));
+  assert.deepEqual(keysOf(nodes), ["folder:a", "machine:dev", "machine:other", "folder:o", "space:l1"]);
+  assert.equal(nodes[0].folded, true);
+  assert.equal(nodes[1].folded, true);
+});
+
+test("rowsOf: a machine with nothing to show says so", () => {
+  const tree = emptyTree();
+  const nodes = rowsOf(tree, known([remote("dev", "r1")], ["dev", "idle"]));
+  const byKey = Object.fromEntries(nodes.map((n) => [n.key, n]));
+  assert.equal(byKey["machine:dev"].empty, false);
+  assert.equal(byKey["machine:idle"].empty, true);
+});
+
+test("rowsOf: each node knows its parent", () => {
+  const nodes = rowsOf(sample(), known([local("l1"), local("l2")], ["dev", "other"]));
+  const second = nodes.find((n) => n.key === "space:l2");
+  assert.equal(second.parent, "folder:a");
+});
+
+test("settle: puts every known space and machine in a list, and is repeatable", () => {
+  const tree = emptyTree();
+  const once = settle(tree, known([local("l1"), remote("dev", "r1")], ["dev"]));
+  assert.deepEqual(once.children.root, ["space:l1", "machine:dev"]);
+  assert.deepEqual(once.children["machine:dev"], ["space:dev/r1"]);
+  assert.deepEqual(settle(once, known([local("l1"), remote("dev", "r1")], ["dev"])), once);
+});
+
+test("setFolded and updateFolder: change a copy", () => {
+  const tree = sample();
+  assert.equal(setFolded(tree, "folder:a", true).folders.a.folded, true);
+  assert.deepEqual(setFolded(tree, "machine:dev", true).machines.dev, { folded: true });
+  assert.equal(updateFolder(tree, "a", { name: "Work", color: "ansi3" }).folders.a.name, "Work");
+  assert.equal(tree.folders.a.name, "a");
+  assert.equal(tree.folders.a.folded, false);
+});
+
+test("setFolded unfolds a folded folder, which is what the + button does", () => {
+  const tree = sample();
+  tree.folders.a.folded = true;
+  assert.equal(setFolded(tree, "folder:a", false).folders.a.folded, false);
+});
+
+test("move: a drop onto a folded folder leaves it folded", () => {
+  const tree = sample();
+  tree.folders.a.folded = true;
+  assert.equal(move(tree, "space:l1", "folder:a", Infinity).folders.a.folded, true);
+});
+
+test("isHex: six hex digits after a #", () => {
+  const cases = [["#a1B2c3", true], ["#000000", true], ["#abc", false], ["a1b2c3", false], ["#12345g", false], ["#1234567", false], ["", false], [null, false]];
+  for (const [text, expected] of cases) assert.equal(isHex(text), expected, String(text));
+});
+
+// ---- stored values ----
+
+test("normalizeTree: anything that is not a tree gives an empty one", () => {
+  for (const value of [null, undefined, 0, "x", [], true, {}, { folders: 1, machines: "x", children: [] }]) {
+    assert.deepEqual(normalizeTree(value), emptyTree(), JSON.stringify(value) ?? "undefined");
+  }
+});
+
+test("normalizeTree: a good tree comes back the same, as a copy", () => {
+  const tree = sample();
+  tree.machines.dev = { folded: true };
+  const read = normalizeTree(tree);
+  assert.deepEqual(read, tree);
+  assert.notEqual(read.children.root, tree.children.root);
+});
+
+test("normalizeTree: bad parts are dropped or replaced", () => {
+  const read = normalizeTree({
+    folders: { a: { name: 5, color: "not-a-color", folded: "yes" }, b: null },
+    machines: { dev: 3 },
+    children: { root: ["folder:a", "folder:b", 7, "junk", "space:x"], "folder:a": "nope", "space:x": ["space:y"] },
+  });
+  assert.deepEqual(read.folders, { a: { name: "New folder", icon: "mods/workspace-chrome/folder.svg", color: null, folded: false } });
+  assert.deepEqual(read.machines, {});
+  assert.deepEqual(read.children, { root: ["folder:a", "space:x"] });
+});
+
+test("normalizeTree: what a missing folder held comes back at the root", () => {
+  const read = normalizeTree({ folders: {}, children: { root: [], "folder:gone": ["space:l1"] } });
+  assert.deepEqual(keysOf(rowsOf(read, known([local("l1")]))), ["space:l1"]);
+});
+
+test("normalizeTree: a key is listed once and loops are cut, so nothing vanishes", () => {
+  const folder = { name: "f" };
+  const read = normalizeTree({
+    folders: { a: folder, b: folder },
+    children: { root: ["space:l1"], "folder:a": ["folder:b", "space:l1"], "folder:b": ["folder:a", "space:l2"] },
+  });
+  assert.deepEqual(keysOf(rowsOf(read, known([local("l1"), local("l2")]))), ["space:l1", "folder:a", "folder:b", "space:l2"]);
+});
+
+test("normalizePending: only a whole note is used", () => {
+  const good = { ref: "folder:a", machine: null, before: ["l1"], until: 10 };
+  assert.equal(normalizePending(good), good);
+  for (const bad of [null, "x", {}, { ...good, ref: "a" }, { ...good, machine: 1 }, { ...good, before: null }, { ...good, until: "soon" }]) {
+    assert.equal(normalizePending(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("adoptedTree: the old store is copied only when there is no new one", () => {
+  const old = sample();
+  const before = structuredClone(old);
+  assert.deepEqual(adoptedTree(null, old), before);
+  assert.deepEqual(adoptedTree(undefined, old), before);
+  assert.deepEqual(old, before);
+  assert.equal(adoptedTree(emptyTree(), old), null);
+  assert.equal(adoptedTree(null, null), null);
+  assert.equal(adoptedTree(null, "broken"), null);
+});
+
+test("spaceOrder: drawing order, folded folders and machines included", () => {
+  const tree = sample();
+  tree.folders.a.folded = true;
+  tree.machines.dev = { folded: true };
+  const all = known([local("l1"), local("l2"), remote("dev", "r1"), remote("dev", "r2")], ["dev", "other"]);
+  assert.deepEqual(spaceOrder(tree, all), ["l2", "dev/r2", "dev/r1", "l1"]);
+  assert.equal(tree.folders.a.folded, true);
+});
+
+test("agentLabel: a named tab, else the title without its spinner, else the program", () => {
+  const agent = { address: "t1", title: "✳ fix login", program: { name: "Claude Code" } };
+  assert.equal(agentLabel(agent, { name: "api-server", named: true }), "api-server");
+  assert.equal(agentLabel(agent, { name: "2", named: false }), "fix login");
+  assert.equal(agentLabel({ ...agent, title: "⠋ build" }, undefined), "build");
+  assert.equal(agentLabel({ ...agent, title: "[web] login" }, undefined), "[web] login");
+  assert.equal(agentLabel({ ...agent, title: "" }, undefined), "Claude Code");
+  assert.equal(agentLabel({ address: "t1", title: "" }, undefined), "t1");
+});

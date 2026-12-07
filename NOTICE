@@ -1,0 +1,70 @@
+folders-status
+Copyright (c) 2026 folders-status contributors
+New code is released under the MIT License (see LICENSE).
+
+------------------------------------------------------------------------------
+Herdr (Apache License 2.0)
+
+This product includes code from Herdr (https://github.com/herdrdev/herdr-app),
+licensed under the Apache License 2.0 (see LICENSE-APACHE):
+
+  - the "spaces" mod, version 0.1.18 (defaults/mods/spaces);
+  - the "spaces" mod, version 0.1.13 with changes up to 0.1.15, as adapted by
+    herdr-folders;
+  - parts of the "menu" mod, version 0.1.15 (defaults/mods/menu), as adapted
+    by herdr-folders;
+  - the status marks, adapted from status() in the "agents" mod.
+
+The files that contain this code have been changed from Herdr's originals.
+
+The "layout" files are copies of Herdr's "main" layout in which the sidebar
+blocks were changed.
+
+------------------------------------------------------------------------------
+herdr-folders (MIT License)
+https://github.com/chrisggraham/herdr-folders
+Copyright (c) 2026 Chris Graham
+
+The nested folder tree and its user interface (tree.js, folders.js, menu.js),
+their tests, and the folder changes to the sidebar come from herdr-folders and
+have been changed here. The MIT License text, with this copyright line, is in
+LICENSE.
+
+------------------------------------------------------------------------------
+Ideas only (no code copied)
+
+  - https://github.com/jankeesvw/herdr-space-folders
+  - https://github.com/RofieSagara/herdr-space-folders
+  - https://github.com/llehouerou/herdr-space-groups
+
+------------------------------------------------------------------------------
+Files and licenses
+
+  File                                  License
+  ------------------------------------  --------------------------------------
+  mods/folders-status/main.js           Apache-2.0 (Herdr), changed; includes
+                                        changes from herdr-folders (MIT) and
+                                        from this project (MIT)
+  mods/folders-status/mod.json          Apache-2.0 (Herdr), changed
+  mods/folders-status/tree.js           MIT (herdr-folders), changed
+  mods/folders-status/folders.js        MIT (herdr-folders), changed; popup
+                                        rows from Herdr's menu mod (Apache-2.0);
+                                        tree lines rewritten after the
+                                        sub-agent lines of Herdr's "agents" mod
+  mods/folders-status/menu.js           MIT (herdr-folders), changed; menu
+                                        items from Herdr's menu mod (Apache-2.0)
+  mods/folders-status/status.js         MIT, new; the change tracking is
+                                        rewritten after track() in Herdr's
+                                        "agents" mod (Apache-2.0)
+  mods/folders-status/status-view.js    Apache-2.0 (Herdr "agents" mod),
+                                        changed; new parts MIT
+  mods/folders-status/snowflake.svg     MIT, new
+  test/tree.test.js, test/menu.test.js  MIT (herdr-folders), changed
+  other files in test/                  MIT, new
+  layout/*.json                         Apache-2.0 (Herdr), changed
+  README.md, docs/, package.json,       MIT, new
+  .gitignore
+
+The status marks reuse icons that ship with the Herdr app (for example
+mods/workspace-chrome/spinner.svg) by referring to them at run time. Those
+icons are not included here.
