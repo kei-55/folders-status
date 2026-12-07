@@ -1,5 +1,7 @@
 # folders-status
 
+English | [日本語](README.ja.md)
+
 A sidebar mod for the Herdr app. It puts your spaces into folders, nested to any depth, and shows on each folder how many agents under it are in each state.
 
 It is Herdr's own Spaces sidebar with nested folders, tree lines and status counts added.
