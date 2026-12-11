@@ -136,20 +136,26 @@ export function countBySpace(agentList, tracker, now) {
 // tree: a space that is in no list is not counted. Each key counts once, where
 // it is first met, so a loop or a duplicate in a damaged store adds nothing.
 export function aggregate(tree, countsOfSpace) {
+  return sumTree(tree, countsOfSpace, emptyCounts, addCounts);
+}
+
+// The same walk for any value a space has: `valueOf(spaceId)`, starting from
+// `zero()` and summed with `add(a, b)`. Terminal counts use numbers.
+export function sumTree(tree, valueOf, zero, add) {
   const totals = new Map();
   const visited = new Set();
 
   const walk = (key) => {
     visited.add(key);
-    let sum = emptyCounts();
+    let sum = zero();
     if (key.startsWith("space:")) {
-      sum = addCounts(sum, countsOfSpace(key.slice("space:".length)));
+      sum = add(sum, valueOf(key.slice("space:".length)));
     } else {
       for (const child of tree.children?.[key] ?? []) {
         if (visited.has(child)) continue;
         // A folder that no longer exists is not drawn, so neither is what it lists.
         if (child.startsWith("folder:") && tree.folders && !Object.hasOwn(tree.folders, child.slice("folder:".length))) continue;
-        sum = addCounts(sum, walk(child));
+        sum = add(sum, walk(child));
       }
     }
     totals.set(key, sum);

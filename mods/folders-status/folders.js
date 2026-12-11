@@ -23,7 +23,7 @@ import {
 } from "./tree.js";
 import { spaceMenuItems, folderMenuItems, headerMenuItems, iconOf, shortcutOf, stepSelection, stepChoice } from "./menu.js";
 import { totalOf, urgentOf } from "./status.js";
-import { markView, countsView } from "./status-view.js";
+import { markView, countsView, terminalsView } from "./status-view.js";
 
 const MOD = "folders-status";
 const STORE_KEY = "folders-status";
@@ -215,8 +215,9 @@ export class Folders {
     return box.relative().flex_none().children(treeLines(guide, theme()));
   }
 
-  // `counts`: the agents under this folder, folded or not.
-  folderRow(node, t, collapsed, counts) {
+  // `counts`: the agents under this folder, folded or not; `terminals`: how
+  // many other terminals are under it.
+  folderRow(node, t, collapsed, counts, terminals = 0) {
     const id = nameOf(node.key);
     const folder = this.tree.folders[id];
     const tile = h_flex().size(18).flex_none().rounded(5).items_center().justify_center().bg(fillOf(folder.color, t))
@@ -239,6 +240,7 @@ export class Folders {
       .child(tile)
       .child(div().flex_1().min_w(0).truncate().font_medium().child(folder.name))
       .when(totalOf(counts) > 0, (el) => el.child(countsView(counts, t)))
+      .when(terminals > 0, (el) => el.child(terminalsView(terminals, t)))
       // A drawn plus in a square: the text "+" took the row's line box and was cut at the top.
       .child(h_flex().id(`folder-add-${id}`).size(18).flex_none().items_center().justify_center().rounded(4).text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))

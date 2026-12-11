@@ -30,6 +30,10 @@ All names above are made up. The picture is a drawing of the sidebar, and the sk
 - Counts on every folder and machine header, added up from all levels below. They stay when the folder is closed.
 - One mark at the right of each space: the most urgent state among its agents. For a repository's own space, this includes the worktree spaces shown under it.
 - Under each space, one row for each of its agents, also when there is only one. Click a row to go to that agent.
+- Under each space, also a row for each terminal that is not an agent (a shell, a dev server, ssh), with a terminal icon and no state mark. Click it to go to that terminal.
+- A tab split into two or more panes gets a header row (the tab's name and "2 panes"); the agents and terminals of that tab sit under it.
+- Folder rows and machine headers also show how many terminals are below them (terminal icon and number), added up like the agent counts.
+- Click the space you are in to put its rows away (a ▶ and its terminal count stay on its row); click it again to bring them back. Clicking another space switches to it as before.
 - In the narrow rail, each folder shows its tile and one mark.
 
 ## Moving spaces and folders

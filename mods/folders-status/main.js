@@ -12,6 +12,10 @@
 //   - right-click on a space opens this mod's menu: Herdr's items with colors;
 //   - agent status: counts on folder rows and machine headers, a mark on each
 //     space, a row per agent under its space (status.js, status-view.js);
+//   - under each space also its other terminals, and a header for each tab
+//     split into panes; folder rows and machine headers count the terminals
+//     (a click on the active space puts these rows away, another brings them back)
+//     (space-rows.js);
 //   - tree lines in front of nested rows, turned on and off from the header's
 //     right-click menu;
 //   - git paths are read with either separator;
@@ -27,8 +31,9 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, setAgentOrder, watchFolder, window, layout, props, checking } from "herdr";
 import { Folders, overlayFor, openSpaceMenu, openHeaderMenu, adoptOldStore, linesOn, NODE_STUB } from "./folders.js";
 import { nameOf, spaceOrder, guidesOf, agentLabel, isHex } from "./tree.js";
-import { emptyCounts, addCounts, totalOf, urgentOf, bucketOf, createTracker, countBySpace, aggregate } from "./status.js";
-import { markView, countsView } from "./status-view.js";
+import { emptyCounts, addCounts, totalOf, urgentOf, bucketOf, createTracker, countBySpace, aggregate, sumTree } from "./status.js";
+import { markView, countsView, terminalsView } from "./status-view.js";
+import { spaceEntries, terminalCount, terminalLabel, tabLabel, hiddenOf, spaceClick } from "./space-rows.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -56,6 +61,9 @@ const FOLDER_ROW = 28;
 // its label where it is without them; its elbow is a little longer.
 const AGENT_PAD = 21;
 const AGENT_STUB = 10;
+// Without tree lines, a row under a split tab's header goes this much further in
+// (one level of the tree).
+const NESTED_PAD = 14;
 const RAIL_CELL = 32;
 const RAIL_ROW = 26;
 // A space's name and its git tail never shrink below this, so a short one ("api")
@@ -105,6 +113,9 @@ function spaceAvatar(name) {
 }
 
 const RECONNECT_KEY = "folders-status.reconnecting";
+
+// The spaces whose rows below are put away (a click on the active space).
+const HIDDEN_KEY = "folders-status.hidden";
 
 // The record of each agent's last change, in shared state (see init).
 const TRACK_KEY = "folders-status.track";
@@ -471,6 +482,16 @@ export default class Spaces extends View {
     const together = new Map(Object.values(groups).map((group) =>
       [group[0].w.id, group.reduce((sum, r) => addCounts(sum, own(r.w.id)), emptyCounts())]));
     const sums = aggregate(this.folders.tree, (id) => together.get(id) ?? emptyCounts());
+    // What hangs under each space (agents, terminals, split tabs), and the
+    // terminals counted like the agents: a space with its worktrees.
+    const allPanes = panes();
+    const agentAddresses = new Set([...state.bySpace.values()].flat().map((a) => a.address));
+    const entries = new Map(spaces().map((s) => [s.id, spaceEntries(s.tabs, allPanes, state.bySpace.get(s.id) ?? [], agentAddresses)]));
+    const terms = (id) => terminalCount(entries.get(id));
+    const termsTogether = new Map(Object.values(groups).map((group) =>
+      [group[0].w.id, group.reduce((sum, r) => sum + terms(r.w.id), 0)]));
+    const hidden = hiddenOf(shared(HIDDEN_KEY));
+    const termSums = sumTree(this.folders.tree, (id) => termsTogether.get(id) ?? 0, () => 0, (a, b) => a + b);
     this.orderAgents(known, groups, state);
     // Where the active space lands among the children this returns: the list
     // scrolls by its direct children.
@@ -482,19 +503,22 @@ export default class Spaces extends View {
     // `depth` is its level in the tree, `indent` where it sits if not there.
     const lines = !collapsed && linesOn();
 
-    // One space and its worktrees, each with its agents.
-    const tabs = new Map(spaces().flatMap((s) => s.tabs ?? []).map((tab) => [tab.id, tab]));
+    // One space and its worktrees, each with its agents, terminals and split tabs.
     const spaceLines = (node) => {
       const planned = groups[node.key].flatMap((r, n) => {
         const urgent = urgentOf(n === 0 ? together.get(r.w.id) : own(r.w.id));
         if (collapsed) return [{ depth: node.depth, height: RAIL_ROW, draw: () => this.compact(r, t, urgent) }];
         // Worktrees hang from their repository's space, agents from their space.
         const depth = node.depth + (n === 0 ? 0 : 1);
-        const mine = state.bySpace.get(r.w.id) ?? [];
-        return [
-          { depth, height: rowHeight(r), draw: () => this.row(r, t, urgent, lines) },
-          ...mine.map((a) => ({ depth: depth + 1, height: AGENT_ROW, stub: AGENT_STUB, draw: () => this.agentRow(a, r, tabs.get(a.tab), state.now, t, lines) })),
-        ];
+        const away = hidden.has(r.w.id);
+        const below = (away ? [] : entries.get(r.w.id) ?? []).map((e) => {
+          const level = depth + 1 + (e.nested ? 1 : 0);
+          const draw = e.kind === "split" ? () => this.splitRow(e, r, allPanes, t, lines)
+            : e.kind === "terminal" ? () => this.terminalRow(e, r, t, lines)
+            : () => this.agentRow(e.agent, r, e.nested ? null : e.tab, state.now, t, lines, e.nested);
+          return { depth: level, height: AGENT_ROW, stub: AGENT_STUB, draw };
+        });
+        return [{ depth, height: rowHeight(r), draw: () => this.row(r, t, urgent, lines, away ? terms(r.w.id) : -1) }, ...below];
       });
       // Without tree lines the whole block sits at the space's own level.
       if (!lines) for (const line of planned) line.indent = node.depth;
@@ -540,6 +564,7 @@ export default class Spaces extends View {
               .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
               .child(repair?.busy ? "Connecting…" : "Connect"))))
           .when(totalOf(counts) > 0, el => el.child(countsView(counts, t)))
+          .when((termSums.get(node.key) ?? 0) > 0, el => el.child(terminalsView(termSums.get(node.key), t)))
           .when(connected, el => el.child(div().id(`machine-add-${m}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
             .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m }); }).child("+")))
           .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
@@ -578,7 +603,7 @@ export default class Spaces extends View {
       if (hiddenBelow !== null && node.depth > hiddenBelow) continue;
       hiddenBelow = null;
       if (node.kind === "folder") {
-        const draw = () => this.folders.folderRow(node, t, collapsed, sums.get(node.key) ?? emptyCounts());
+        const draw = () => this.folders.folderRow(node, t, collapsed, sums.get(node.key) ?? emptyCounts(), termSums.get(node.key) ?? 0);
         items.push({ node, lines: [{ depth: node.depth, height: FOLDER_ROW, draw }] });
       } else if (node.kind === "space") {
         if (groups[node.key].some((r) => r.w.active)) this.activeAt = items.length;
@@ -643,7 +668,8 @@ export default class Spaces extends View {
       .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`↓${g.behind}`)));
   }
 
-  row({ w, g, tree }, t, urgent, lines) {
+  // `away`: the terminals under a space whose rows are put away, else -1.
+  row({ w, g, tree }, t, urgent, lines, away = -1) {
     const on = w.active;
     const stored = shared("space.colors")?.[w.id];
     const color = typeof stored === "string" && (isHex(stored) || t[stored]) ? stored : "ansi6";
@@ -658,7 +684,7 @@ export default class Spaces extends View {
       .rounded(8)
       .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click(() => run("space.select", { id: w.id }))
+      .on_click((_e, cx) => this.clickSpace(w, cx))
       .on_mouse_down("right", () => this.menu(w, g, Boolean(tree)))
       .child(
         h_flex()
@@ -670,17 +696,33 @@ export default class Spaces extends View {
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
-          .when(Boolean(urgent), el => el.child(markView(urgent, t))),
+          .when(away > 0, el => el.child(terminalsView(away, t)))
+          .when(Boolean(urgent), el => el.child(markView(urgent, t)))
+          .when(away >= 0, el => el.child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim))),
       );
   }
 
+  // The active space puts its rows away; one put away brings them back.
+  clickSpace(w, cx) {
+    const next = spaceClick(hiddenOf(shared(HIDDEN_KEY)), w.id, w.active, new Set(spaces().map((s) => s.id)));
+    if (next.hidden) setShared(HIDDEN_KEY, next.hidden);
+    if (next.select) run("space.select", { id: w.id });
+    cx.notify();
+  }
+
+  // Where a row under a space starts its text. With tree lines its level does
+  // it; without, a row under a split tab's header goes one step further in.
+  belowPad(tree, lines, nested) {
+    return lines ? AGENT_PAD : (tree ? 57 : 35) + (nested ? NESTED_PAD : 0);
+  }
+
   // One agent under its space; a click goes to its pane.
-  agentRow(a, { tree }, tab, now, t, lines) {
+  agentRow(a, { tree }, tab, now, t, lines, nested = false) {
     return h_flex()
       .id(`agent-${a.address}`)
       .h(AGENT_ROW)
       .flex_none()
-      .pl(lines ? AGENT_PAD : tree ? 57 : 35)
+      .pl(this.belowPad(tree, lines, nested))
       .pr(8)
       .gap(9)
       .items_center()
@@ -692,6 +734,51 @@ export default class Spaces extends View {
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .child(div().flex_1().min_w(0).truncate().text_color(a.focused ? t.foreground : t.muted).child(agentLabel(a, tab)))
       .child(markView(bucketOf(a.status, this.tracker.lastAt(a.address), now), t));
+  }
+
+  // A terminal that is no agent (a shell, a dev server, ssh): its icon and
+  // label, and no state mark (it has none). A click goes to its pane.
+  terminalRow({ pane, tab, nested }, { tree }, t, lines) {
+    return h_flex()
+      .id(`terminal-${pane.pane}`)
+      .h(AGENT_ROW)
+      .flex_none()
+      .pl(this.belowPad(tree, lines, nested))
+      .pr(8)
+      .gap(6)
+      .items_center()
+      .rounded(8)
+      .text_size(12)
+      .cursor_pointer()
+      .when(pane.focused, (el) => el.bg(t.raised))
+      .hover((s) => s.bg(t.hover))
+      .on_click(() => run("pane.focus", { pane: pane.pane }))
+      .child(svg("mods/workspace-chrome/terminal.svg").size(12).flex_none().text_color(t.dim))
+      .child(div().flex_1().min_w(0).truncate().text_color(pane.focused ? t.foreground : t.dim).child(terminalLabel(pane, tab, nested)));
+  }
+
+  // A tab split into panes: its name and how many panes; its agents and
+  // terminals hang under it. A click goes to its first pane, which also
+  // switches the space and tab.
+  splitRow({ tab, panes: count }, { tree }, allPanes, t, lines) {
+    const first = allPanes.find((p) => p.tab === tab.id);
+    return h_flex()
+      .id(`split-${tab.id}`)
+      .h(AGENT_ROW)
+      .flex_none()
+      .pl(this.belowPad(tree, lines, false))
+      .pr(8)
+      .gap(6)
+      .items_center()
+      .rounded(8)
+      .text_size(12)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .on_click(() => (first ? run("pane.focus", { pane: first.pane }) : run("tab.select", { id: tab.id })))
+      .child(svg("mods/folders-status/split.svg").size(12).flex_none().text_color(t.accent ?? t.muted))
+      .child(div().flex_initial().min_w(0).truncate().text_color(t.muted).child(tabLabel(tab)))
+      .child(div().flex_none().px(5).rounded(4).bg(t.raised).text_size(10.5).text_color(t.dim).child(`${count} panes`))
+      .child(div().flex_1());
   }
 
   compact({ w, i }, t, urgent) {

@@ -43,3 +43,12 @@ export function countsView(counts, t, opts) {
   }
   return row;
 }
+
+// The number of terminals (not agents) below a folder or machine: the terminal
+// icon and the count. Nothing for none.
+export function terminalsView(count, t) {
+  if (!(count > 0)) return div();
+  return h_flex().flex_none().items_center().gap(2)
+    .child(svg("mods/workspace-chrome/terminal.svg").size(11).flex_none().text_color(t.dim))
+    .child(div().text_size(11).text_color(t.dim).child(String(count)));
+}
