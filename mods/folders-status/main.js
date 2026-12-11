@@ -18,6 +18,9 @@
 //     (space-rows.js);
 //   - tree lines in front of nested rows, turned on and off from the header's
 //     right-click menu;
+//   - two options in that menu, both off at first (sessions.js): Claude Code
+//     sessions (a dim row for one Herdr does not show, how long each has run,
+//     a one-line summary), and an "AI usage" box at the bottom;
 //   - git paths are read with either separator;
 //   - nothing is started or written during `herdr-app check`.
 //
@@ -34,6 +37,7 @@ import { nameOf, spaceOrder, guidesOf, agentLabel, isHex } from "./tree.js";
 import { emptyCounts, addCounts, totalOf, urgentOf, bucketOf, createTracker, countBySpace, aggregate, sumTree } from "./status.js";
 import { markView, countsView, terminalsView } from "./status-view.js";
 import { spaceEntries, terminalCount, terminalLabel, tabLabel, hiddenOf, spaceClick } from "./space-rows.js";
+import { Sessions, POLL_MS, usageOn, noFolderFolded, SESSION_ROW, DETAIL_ROW, NO_FOLDER_ROW, NOTE_ROW } from "./sessions.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -173,6 +177,8 @@ export default class Spaces extends View {
       }
     } catch { this.reconnecting = {}; }
     this.folded = new Set(); // machines folded in the folder tree, read each tick
+    // The two options of the header's menu. Off, this starts and reads nothing.
+    this.sessions = new Sessions();
     // `herdr-app check` runs init for real: no writes, programs or timers there.
     if (checking()) return;
     adoptOldStore();
@@ -185,6 +191,7 @@ export default class Spaces extends View {
     // timer, never from render.
     this.track(cx);
     cx.timer.every(TRACK_EVERY, (cx) => this.track(cx));
+    cx.timer.every(POLL_MS, (cx) => this.sessions.tick(cx));
   }
 
   saveReconnecting() {
@@ -447,7 +454,7 @@ export default class Spaces extends View {
       if (!bySpace.has(a.space)) bySpace.set(a.space, []);
       bySpace.get(a.space).push(a);
     }
-    return { now, bySpace, counts: countBySpace(list, this.tracker, now) };
+    return { now, list, bySpace, counts: countBySpace(list, this.tracker, now) };
   }
 
   // The rows as the folder tree: folders, spaces (each with its worktrees) and a
@@ -496,12 +503,23 @@ export default class Spaces extends View {
     // Where the active space lands among the children this returns: the list
     // scrolls by its direct children.
     this.activeAt = -1;
-    if (!nodes.length) return loading(null) ? [loadingRow(null)] : [];
+    // Claude Code sessions, when that option is on (never in the rail).
+    const ses = collapsed ? null : this.sessions.frame(state.list, state.now);
+    if (!nodes.length && !ses?.rest.length && !ses?.notes.length) return loading(null) ? [loadingRow(null)] : [];
 
     // The list is planned first and drawn after: the tree lines of a row depend
     // on the rows below it. A line of the plan is { depth, height, draw };
     // `depth` is its level in the tree, `indent` where it sits if not there.
     const lines = !collapsed && linesOn();
+
+    // A session without a row of Herdr's, and its summary when it is selected.
+    // `pad`: where the row's content starts.
+    const sessionLines = (entry, depth, pad, stub) => {
+      const out = [{ depth, height: SESSION_ROW, stub, draw: () => this.sessions.sessionRow(entry, ses, t, pad) }];
+      const text = this.sessions.detailOf(entry);
+      if (text) out.push({ depth, through: true, height: DETAIL_ROW, draw: () => this.sessions.detailRow(entry.key, text, t, pad + 18) });
+      return out;
+    };
 
     // One space and its worktrees, each with its agents, terminals and split tabs.
     const spaceLines = (node) => {
@@ -511,13 +529,22 @@ export default class Spaces extends View {
         // Worktrees hang from their repository's space, agents from their space.
         const depth = node.depth + (n === 0 ? 0 : 1);
         const away = hidden.has(r.w.id);
-        const below = (away ? [] : entries.get(r.w.id) ?? []).map((e) => {
+        const below = (away ? [] : entries.get(r.w.id) ?? []).flatMap((e) => {
           const level = depth + 1 + (e.nested ? 1 : 0);
           const draw = e.kind === "split" ? () => this.splitRow(e, r, allPanes, t, lines)
             : e.kind === "terminal" ? () => this.terminalRow(e, r, t, lines)
-            : () => this.agentRow(e.agent, r, e.nested ? null : e.tab, state.now, t, lines, e.nested);
-          return { depth: level, height: AGENT_ROW, stub: AGENT_STUB, draw };
+            : () => this.agentRow(e.agent, r, e.nested ? null : e.tab, state.now, t, lines, e.nested, ses ? this.sessions.ageOf(ses, e.agent.address) : "");
+          const row = { depth: level, height: AGENT_ROW, stub: AGENT_STUB, draw };
+          // The agent in view: its session's one-line summary under it.
+          const text = ses && e.kind === "agent" ? this.sessions.detailAt(ses, e.agent.address) : "";
+          if (!text) return [row];
+          const pad = this.belowPad(r.tree, lines, e.nested);
+          return [row, { depth: level, through: true, height: DETAIL_ROW, draw: () => this.sessions.detailRow(e.agent.address, text, t, pad) }];
         });
+        // Sessions that were last shown in this space and are in no terminal now.
+        if (ses && !away) {
+          for (const entry of ses.bySpace.get(r.w.id) ?? []) below.push(...sessionLines(entry, depth + 1, this.belowPad(r.tree, lines, false), AGENT_STUB));
+        }
         return [{ depth, height: rowHeight(r), draw: () => this.row(r, t, urgent, lines, away ? terms(r.w.id) : -1) }, ...below];
       });
       // Without tree lines the whole block sits at the space's own level.
@@ -598,13 +625,25 @@ export default class Spaces extends View {
 
     // One item per direct child of the list: { node?, lines }.
     const items = [];
+    // Open folders that hold sessions whose space is gone: those rows go last
+    // among the folder's children, so they wait until the folder's rows are done.
+    const waiting = [];
+    const settle = (depth) => {
+      while (waiting.length && waiting[waiting.length - 1].depth >= depth) {
+        const folder = waiting.pop();
+        for (const entry of folder.entries) items.push({ lines: sessionLines(entry, folder.depth + 1, 8, NODE_STUB) });
+      }
+    };
     let hiddenBelow = null; // depth of a rebuilt machine whose spaces aren't shown
     for (const node of nodes) {
       if (hiddenBelow !== null && node.depth > hiddenBelow) continue;
       hiddenBelow = null;
+      settle(node.depth);
       if (node.kind === "folder") {
         const draw = () => this.folders.folderRow(node, t, collapsed, sums.get(node.key) ?? emptyCounts(), termSums.get(node.key) ?? 0);
         items.push({ node, lines: [{ depth: node.depth, height: FOLDER_ROW, draw }] });
+        const kept = ses?.byFolder.get(node.key);
+        if (kept?.length && !node.folded) waiting.push({ depth: node.depth, entries: kept });
       } else if (node.kind === "space") {
         if (groups[node.key].some((r) => r.w.active)) this.activeAt = items.length;
         items.push({ node, lines: spaceLines(node) });
@@ -614,6 +653,15 @@ export default class Spaces extends View {
         if (plan.hidesChildren) hiddenBelow = node.depth;
       }
     }
+    settle(0);
+    // The sessions of no folder, under a heading of their own at the end; then
+    // one note per machine that could not be asked.
+    if (ses?.rest.length) {
+      const folded = noFolderFolded();
+      items.push({ lines: [{ depth: 0, height: NO_FOLDER_ROW, draw: () => this.sessions.noFolderRow(t, folded) }] });
+      if (!folded) for (const entry of ses.rest) items.push({ lines: sessionLines(entry, 1, 8, NODE_STUB) });
+    }
+    for (const note of ses?.notes ?? []) items.push({ lines: [{ depth: 0, height: NOTE_ROW, draw: () => this.sessions.noteRow(note, t) }] });
 
     const marks = lines ? guidesOf(items.flatMap((item) => item.lines)) : [];
     let at = 0;
@@ -623,7 +671,7 @@ export default class Spaces extends View {
         const guide = mark?.length ? { marks: mark, middle: line.height / 2, stub: line.stub ?? NODE_STUB } : null;
         return this.folders.indent(line.draw(), line.indent ?? line.depth, collapsed, guide);
       });
-      if (!node) return drawn[0];
+      if (!node) return drawn.length === 1 ? drawn[0] : v_flex().flex_none().children(drawn);
       return this.folders.wrap(node.kind === "space" ? v_flex().children(drawn) : drawn[0], node, t, collapsed);
     });
   }
@@ -717,7 +765,8 @@ export default class Spaces extends View {
   }
 
   // One agent under its space; a click goes to its pane.
-  agentRow(a, { tree }, tab, now, t, lines, nested = false) {
+  // `age`: how long its Claude Code session has run, when that is known.
+  agentRow(a, { tree }, tab, now, t, lines, nested = false, age = "") {
     return h_flex()
       .id(`agent-${a.address}`)
       .h(AGENT_ROW)
@@ -733,6 +782,7 @@ export default class Spaces extends View {
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .child(div().flex_1().min_w(0).truncate().text_color(a.focused ? t.foreground : t.muted).child(agentLabel(a, tab)))
+      .when(Boolean(age), (el) => el.child(this.sessions.ageView(age, t)))
       .child(markView(bucketOf(a.status, this.tracker.lastAt(a.address), now), t));
   }
 
@@ -812,13 +862,16 @@ export default class Spaces extends View {
     if (changed) setShared("space.colors", kept);
   }
 
-  render() {
+  render(cx) {
     if (this.overlay) return this.overlay.render();
     const t = theme();
     const collapsed = narrow();
     const sp = spaces();
     if (!checking()) this.colorSpaces(sp);
     const list = this.grouped(t, collapsed);
+    // After the list: what is in view decides what the options read next.
+    if (cx) this.sessions.kick(cx);
+    const ai = !collapsed && usageOn();
     // Bring the active space into view when it, or its place in the list, changes; a row already in view stays put.
     const active = sp.find(p => p.active)?.id;
     if (active !== this.revealed || this.activeAt !== this.revealedAt) {
@@ -842,6 +895,7 @@ export default class Spaces extends View {
         .on_mouse_up("left", (_e, cx) => { this.folders.cancel(); cx.notify(); })
         // Rows only see the pointer over them, so leaving the list ends the drag.
         .on_hover((hovered, cx) => { if (!hovered) { this.folders.cancel(); cx.notify(); } })
-        .children(list));
+        .children(list))
+      .when(ai, el => el.child(this.sessions.aiBox(t, Date.now())));
   }
 }

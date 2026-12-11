@@ -60,6 +60,22 @@ layouts\folders-status-agents.json ──→   layouts\folders-status-agents.jso
 | `folders-status` | フォルダ表示だけ（縦いっぱい） |
 | `folders-status-agents` | 上がフォルダ表示、下が Agents 一覧 |
 
+## 3.5 Claude Code のセッションと AI の残り（任意）
+
+入れなくても、フォルダ表示はそのまま使えます。最初はどちらも切です。
+
+1. サイドバーの見出し「Spaces」を右クリックします。
+2. 出てきたメニューの **Claude Code sessions** か **AI usage** をクリックします（入っている間はチェックが付きます。もう一度クリックすると切れます）。
+
+| 項目 | 入れると |
+|---|---|
+| Claude Code sessions | Herdr の画面に出ていないセッションが薄い行で出ます（クリックで選び、Open で開きます）。エージェントの行に、動いている時間が出ます。今いる行に、要約が1行出ます。 |
+| AI usage | サイドバーの一番下に、プランの残り（5h・Week）が出ます。Claude Code sessions も入っていれば、今のセッションのコンテキストの残り（Context）も出ます。 |
+
+- 必要なもの: Claude Code（`claude` コマンド）が、Space のあるマシンで使えること。
+- Context（コンテキストの残り）を出すには、両方を入れたうえで、Claude Code 側に小さなスクリプトを入れます: [STATUSLINE.ja.md](STATUSLINE.ja.md)。これは Claude Code が動いているマシンでの作業です。
+- 切の間は、`claude` の実行も、`~/.claude` の読み取りもしません。読むものの一覧は、README の「この2つが読むもの」にあります。
+
 ## 4. 元に戻す
 
 ### ふだんの戻し方
@@ -87,7 +103,8 @@ layouts\folders-status-agents.json ──→   layouts\folders-status-agents.jso
    ```
    `status` は、表示中のレイアウトと、ファイルやモッドのエラーを表示します。`check` は、モッドを1回読み込んで確かめます（アプリのフォルダが別の場所なら、パスを読み替えます）。
 4. **画面の確認** — `herdr-app shot` で、ウィンドウの画像を保存できます。画像には Space 名などが写るので、人に見せる前に確かめてください。
-5. **`❄` が出ない** — 初めて見たエージェントは、Herdr の中核が記録している「最後に状態を知らせた時刻」から数えます。その時刻が取れない場合は、モッドが初めて見た時点から24時間を数えるので、入れた直後は出ないことがあります。
+5. **薄い行や AI の残りが出ない** — 見出し「Spaces」の右クリックで、チェックが付いているか確かめます。一覧の下に `Claude Code not found on …` と出るときは、そのマシンで `claude` コマンドが見つかっていません。`Context: needs statusline setup` は、[STATUSLINE.ja.md](STATUSLINE.ja.md) の設定がまだ、という意味です。
+6. **`❄` が出ない** — 初めて見たエージェントは、Herdr の中核が記録している「最後に状態を知らせた時刻」から数えます。その時刻が取れない場合は、モッドが初めて見た時点から24時間を数えるので、入れた直後は出ないことがあります。
 
 ## 6. アンインストール
 
@@ -96,5 +113,7 @@ layouts\folders-status-agents.json ──→   layouts\folders-status-agents.jso
    - `mods\folders-status` フォルダ
    - `layouts\folders-status.json`
    - `layouts\folders-status-agents.json`
+
+statusline の橋渡しを入れていた場合の戻し方は、[STATUSLINE.ja.md](STATUSLINE.ja.md) の「戻し方」にあります（Claude Code 側の設定なので、上の3つを消しても残ります）。
 
 フォルダ分けのデータはアプリ側（共有領域のキー `folders-status`）に残ります。`shared.json` はアプリが管理するファイルなので、手で編集しないでください。

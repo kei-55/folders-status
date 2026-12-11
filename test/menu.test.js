@@ -71,8 +71,21 @@ test("spaceMenuItems: a worktree under its repository cannot be moved by itself"
 });
 
 test("headerMenuItems: tree lines, checked while on", () => {
-  assert.deepEqual(headerMenuItems(true).map((it) => [it.label, it.checked]), [["Show tree lines", true]]);
+  assert.deepEqual(headerMenuItems(true)[0], { id: "header-lines", label: "Show tree lines", command: "lines.toggle", checked: true });
   assert.equal(headerMenuItems(false)[0].checked, false);
+});
+
+test("headerMenuItems: Claude Code sessions and AI usage, off unless stored as on", () => {
+  assert.deepEqual(headerMenuItems(true).map((it) => [it.label, it.command, it.checked]), [
+    ["Show tree lines", "lines.toggle", true],
+    ["Claude Code sessions", "sessions.toggle", false],
+    ["AI usage", "usage.toggle", false],
+  ]);
+  assert.deepEqual(headerMenuItems(true, true, false).map((it) => it.checked), [true, true, false]);
+  assert.deepEqual(headerMenuItems(false, false, true).map((it) => it.checked), [false, false, true]);
+  // anything but true reads as off
+  assert.deepEqual(headerMenuItems(true, "yes", 1).map((it) => it.checked), [true, false, false]);
+  assert.deepEqual(headerMenuItems(true).filter((it) => it.separated).map((it) => it.label), ["Claude Code sessions"]);
 });
 
 test("stepChoice: current entries are passed over", () => {

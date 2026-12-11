@@ -7,8 +7,8 @@
 // "menu" mod v0.1.15 (https://github.com/herdrdev/herdr-app,
 // defaults/mods/menu, Apache License 2.0; see LICENSE-APACHE and NOTICE).
 // Changed from it: the items are objects, and a folder's items are added.
-// Added for folders-status: "Move to folder…", the header's menu, and the
-// selection in the move dialog's list.
+// Added for folders-status: "Move to folder…", the header's menu (tree lines,
+// Claude Code sessions, AI usage), and the selection in the move dialog's list.
 //
 // An item: { id, label, command, action?, separated? }. `command` is a Herdr
 // command, "worktree" (the worktree dialog, with `action`), or "folder.*" for
@@ -49,9 +49,14 @@ export function folderMenuItems(kind) {
   ];
 }
 
-// The menu of the sidebar's header.
-export function headerMenuItems(lines) {
-  return [{ id: "header-lines", label: "Show tree lines", command: "lines.toggle", checked: lines }];
+// The menu of the sidebar's header: three things that are on or off.
+// `sessions` and `usage` are off until someone turns them on.
+export function headerMenuItems(lines, sessions = false, usage = false) {
+  return [
+    { id: "header-lines", label: "Show tree lines", command: "lines.toggle", checked: lines },
+    { id: "header-sessions", label: "Claude Code sessions", command: "sessions.toggle", checked: sessions === true, separated: true },
+    { id: "header-usage", label: "AI usage", command: "usage.toggle", checked: usage === true },
+  ];
 }
 
 export function iconOf(command) {

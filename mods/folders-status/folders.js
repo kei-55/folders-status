@@ -11,7 +11,8 @@
 // Changed for folders-status: its own store keys (taking over herdr-folders'
 // tree once), stored values are checked when read, status counts on folder
 // rows, drop positions follow the zoom and a row's real height, tree lines in
-// front of the rows, the header's menu, and the "Move to folder…" dialog.
+// front of the rows, the header's menu (with the two options of sessions.js),
+// and the "Move to folder…" dialog.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
@@ -24,12 +25,15 @@ import {
 import { spaceMenuItems, folderMenuItems, headerMenuItems, iconOf, shortcutOf, stepSelection, stepChoice } from "./menu.js";
 import { totalOf, urgentOf } from "./status.js";
 import { markView, countsView, terminalsView } from "./status-view.js";
+import { optionOn } from "./session-rows.js";
 
 const MOD = "folders-status";
 const STORE_KEY = "folders-status";
 const PENDING_KEY = "folders-status.pending";
 const OLD_STORE_KEY = "herdr-folders";
 const LINES_KEY = "folders-status.lines";
+const SESSIONS_KEY = "folders-status.sessions"; // as sessions.js
+const USAGE_KEY = "folders-status.usage";
 const PENDING_SPACE_MS = 60000;
 const FOLDER_ROW = 28;
 const RAIL_CELL = 32; // as main.js: one cell of the narrow sidebar
@@ -112,7 +116,7 @@ export function openSpaceMenu(id, git, nested = false) {
 }
 
 export function openHeaderMenu() {
-  openOverlay({ mod: MOD, kind: "popup", width: 200, height: 44, props: { headerMenu: true } });
+  openOverlay({ mod: MOD, kind: "popup", width: 220, height: 118, props: { headerMenu: true } });
 }
 
 function openMove(key) {
@@ -476,12 +480,15 @@ class SpaceMenu extends ItemsPopup {
 // ---- overlay: the header's menu ----
 
 class HeaderMenu extends ItemsPopup {
-  run() {
-    setShared(LINES_KEY, !linesOn());
+  run(item) {
+    if (item.command === "lines.toggle") setShared(LINES_KEY, !linesOn());
+    else if (item.command === "sessions.toggle") setShared(SESSIONS_KEY, !optionOn(shared(SESSIONS_KEY)));
+    else if (item.command === "usage.toggle") setShared(USAGE_KEY, !optionOn(shared(USAGE_KEY)));
   }
 
   render() {
-    return this.frame(theme(), "header-menu", headerMenuItems(linesOn()), null);
+    const items = headerMenuItems(linesOn(), optionOn(shared(SESSIONS_KEY)), optionOn(shared(USAGE_KEY)));
+    return this.frame(theme(), "header-menu", items, null);
   }
 }
 

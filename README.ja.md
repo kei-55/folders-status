@@ -35,6 +35,8 @@ Herdr 標準の Spaces サイドバーに、入れ子のフォルダ・ツリー
 - フォルダとマシンの見出しには、下にあるターミナルの台数（端末のアイコンと数）も、エージェントの件数と同じように合計して出します。
 - 開いている Space の行をもう一度クリックすると、その下の行を格納します（Space の行には ▶ とターミナルの台数が残ります）。格納した Space をクリックすると、元に戻ります。ほかの Space をクリックしたときは、今までどおりその Space に切り替わります。
 - 細いレール表示では、各フォルダはタイルと印1つで表示されます。
+- 任意（入れるまでは切）: **Claude Code sessions**。Herdr のターミナルの外で動いているセッション（バックグラウンドのセッション）を、最後に出ていた場所に薄い行で出し、**Open** ボタンで開けます。エージェントの行には、セッションが動いている時間を出します。今いる行には、要約を1行出します。詳しくは [Claude Code のセッションと AI の残り](#claude-code-のセッションと-ai-の残り) を見てください。
+- 任意（入れるまでは切）: **AI usage**。サイドバーの一番下に、Claude のプランの上限と、今のセッションのコンテキストが、あとどれだけ残っているかを出します。
 
 ## Space とフォルダの移動
 
@@ -74,6 +76,59 @@ Space かフォルダを右クリックして、**Move to folder…** を選び�
 ### ツリーの線
 
 サイドバーの見出しを右クリックして、**Show tree lines** を選ぶと、線の表示を切り替えられます。線を消すと、行は字下げだけになります。細いレール表示には、線は出ません。
+
+## Claude Code のセッションと AI の残り
+
+どちらも、サイドバーの見出し（「Spaces」）を右クリックして出るメニューで、入り切りします。最初はどちらも**切**で、入っている間はチェックが付きます。切の間は、その機能は何も実行せず、何も読みません。
+
+```
+ projects                          ● 1  ⠋ 2  >_ 2  ▼
+ ├─ web-app                                        ●
+ │ ├╴fix login                              12m    ●   <- セッションが動いている時間
+ │ │ Login form now keeps the email after a wrong…     <- 今いる行の要約
+ │ ├╴>_ npm run dev
+ │ └╴◌ refactor auth  [Open]                25m    ⠋   <- Herdr の画面に出ていないセッション
+ └─ api-server                                     ⠋
+ ◌ No folder                                       ▼
+ └─ ◌ nightly-check                          2h    ○
+ ─────────────────────────────────────────────────────
+ AI · % left                              Claude Code
+ 5h       ████████████░░░░   78%   2h10m
+ Week     ████████░░░░░░░░   52%      3d
+ Context  ██████████░░░░░░   61%    120k
+```
+
+### Claude Code sessions
+
+- 一覧は `claude agents --json` から取ります。Space があるマシンごとに、ウィンドウが見えている間、5秒おきに聞きます。
+- **Herdr の画面に出ていないセッション**（バックグラウンドのセッションや、Herdr の外のターミナルで動いているセッション）は、点線の丸が付いた薄い行で出します。右端は状態の印です: `!` は確認待ちか失敗、回転する印は作業中、それ以外は `○`。
+- **薄い行の置き場所:** 最後に出ていた Space の下の、エージェントとターミナルの後ろ。その Space がフォルダに入っていて、無くなったか、フォルダから出ていれば、そのフォルダの最後。それ以外（Herdr に一度も出ていない、フォルダに入っていなかった Space が無くなった、フォルダが無くなった）は、ツリーの一番下の **No folder** の下（クリックで開閉できます）。
+- **Open:** 薄い行をクリックして選び、**Open** を押します。セッションのフォルダで新しい Space が始まり、そのセッションにつながります（`claude attach <id>`）。そのセッションのフォルダを覚えていれば、新しい Space はそのフォルダに入ります。開けるのはバックグラウンドのセッションだけです。Herdr の外のターミナルで動いているセッションは、代わりに説明が出ます。
+- **経過時間:** エージェントの行と薄い行に、セッションが動いている時間（`12m`、`3h`、`2d`）を、印の左に出します。
+- **要約:** 今いるエージェントの下と、選んだ薄い行の下に、そのセッション自身の要約を薄い字で1行出します（バックグラウンドのセッションだけ。要約が無いときは何も出しません）。
+- 薄い行は、フォルダやマシンの件数・台数には数えません。行を格納した Space の下と、細いレール表示には出しません。
+
+### AI usage
+
+- サイドバーの一番下に固定で出ます。**5h**、**Week**、プランにあればモデル別の週、それに **Claude Code sessions** も入っているときは **Context** の各行に、棒と、残りの % と、リセットまでの時間（Context は残りのトークン数）を出します。
+- プランの数値は、Claude Code 自身が最後に保存した値（`~/.claude.json`）を、1分おきに読みます。Claude Code はこの値をときどきしか更新しないので、15分より古い値は薄くして、どれだけ前の値かを出します（`10h ago`）。
+- **Context** は、今いるセッションの分です。この行は **Claude Code sessions** が入っているときだけ出ます。数値を出すには、Claude Code の statusline に小さなスクリプトを入れます: [docs/STATUSLINE.ja.md](docs/STATUSLINE.ja.md)（スクリプトは `tools/statusline-bridge.mjs`）。入れていないと、この行は `needs statusline setup` と出ます。
+- session-panel モッド用に橋渡しをすでに入れている場合は、そのままで動きます（同じファイルを読みます）。
+- 細いレール表示には出しません。ほかのエージェント（Codex など）の残りは出ません。
+
+### この2つが読むもの
+
+入っている間だけ、Claude Code が動いているマシンで、次のものを読みます。
+
+| 機能 | 何を | 何のために |
+|---|---|---|
+| Claude Code sessions | `claude agents --json` を実行 | セッションの一覧 |
+| Claude Code sessions | `~/.claude/sessions/<pid>.json` の `parkedJobId` の項目 | どのターミナルがどのバックグラウンドのセッションを開いているか |
+| Claude Code sessions | `~/.claude/jobs/<id>/state.json` の `detail` の項目 | 1行の要約 |
+| AI usage | `~/.claude.json` の、プランの使用量の控えだけ | 5h / Week |
+| AI usage（sessions も入のとき） | `~/.claude/session-panel/<セッションID>.json`（橋渡しが書いたもの） | Context |
+
+会話の中身と、認証情報のファイルは読みません。外部へは何も送りません。Claude Code のこれらのファイルは、公開された仕様ではありません。形が変わったときは、行に `unavailable` と出るか、薄い行が出なくなりますが、サイドバーのほかの部分はそのまま動きます。
 
 ## 状態の印
 
@@ -138,6 +193,10 @@ macOS では、Herdr の細いレール表示は Agents 一覧のボタンで広
 | 各エージェントの、最後に状態が変わった時刻 | 共有領域、キー `folders-status.track`（2つのレイアウトで共有） |
 | マシンの再接続の途中状態（Connect を押したあと） | 共有領域、キー `folders-status.reconnecting` |
 | ツリーの線を出すかどうか | 共有領域、キー `folders-status.lines`（未設定なら出す） |
+| 下の行を格納している Space | 共有領域、キー `folders-status.hidden` |
+| Claude Code sessions / AI usage の入り切り | 共有領域、キー `folders-status.sessions`、`folders-status.usage`（未設定なら切） |
+| 各セッションが最後に出ていた Space と、そのフォルダ | 共有領域、キー `folders-status.places`（最大500件。セッションが終わると消します） |
+| 「No folder」を閉じているかどうか | 共有領域、キー `folders-status.nofolder` |
 
 いなくなってから30日たったエージェントの記録は、消します。
 
@@ -152,9 +211,11 @@ macOS では、Herdr の細いレール表示は Agents 一覧のボタンで広
 
 ここで追加したフォルダと状態の機能は、プログラムの実行もネットワーク通信も使いません。
 
+**Claude Code sessions** を入れている間は、`claude agents --json`（と、ホームの場所を知るための `printenv HOME` をマシンごとに1回）も実行し、[上の表](#この2つが読むもの)のファイルを読みます。**AI usage** を入れている間は、`~/.claude.json` を読みます。どちらも、ネットワーク通信はしません。
+
 ## このプロジェクトの状態
 
-Herdr アプリ 0.1.18 の Spaces モッドを土台にしています。Windows で動作を確かめています。macOS と Linux では、まだ試していません。
+Herdr アプリ 0.1.18 の Spaces モッドを土台にしています。Windows で動作を確かめています。macOS と Linux では、まだ試していません。Claude Code の2つの機能は session-panel モッドから移したもので、そちらは、アプリが Windows、Claude Code が Linux のマシン、という組み合わせで確かめています。
 
 ## 謝辞とライセンス
 
@@ -162,6 +223,7 @@ Herdr アプリ 0.1.18 の Spaces モッドを土台にしています。Windows
 
 - [Herdr](https://github.com/herdrdev/herdr-app): Spaces モッド、menu モッドと Agents モッドの一部（Apache-2.0）
 - [chrisggraham/herdr-folders](https://github.com/chrisggraham/herdr-folders): 入れ子のフォルダのツリー、そのメニューとテスト（MIT、Copyright (c) 2026 Chris Graham）
+- [session-panel](https://github.com/kei-55/session-panel): Claude Code のセッション、AI の残りの欄、statusline の橋渡し（MIT、同じ作者）
 - 考え方だけを参考にしたもの（コードは写していません）: [jankeesvw/herdr-space-folders](https://github.com/jankeesvw/herdr-space-folders)、[RofieSagara/herdr-space-folders](https://github.com/RofieSagara/herdr-space-folders)、[llehouerou/herdr-space-groups](https://github.com/llehouerou/herdr-space-groups)
 
 これは Herdr の公式プロジェクトではありません。

@@ -31,6 +31,18 @@ have been changed here. The MIT License text, with this copyright line, is in
 LICENSE.
 
 ------------------------------------------------------------------------------
+session-panel (MIT License)
+https://github.com/kei-55/session-panel (commit d0bd049)
+Copyright (c) 2026 session-panel contributors
+
+The Claude Code session list, the "AI usage" box and the status line bridge
+come from session-panel's own new code (mods/session-panel/model.js,
+source.js, usage.js, usage-source.js, main.js; tools/statusline-bridge.mjs;
+docs/STATUSLINE.ja.md; test/model.test.js, usage.test.js, bridge.test.js) and
+have been changed here as each file's header says. The parts of session-panel
+that are copies of Herdr's mods and layouts are not included.
+
+------------------------------------------------------------------------------
 Ideas only (no code copied)
 
   - https://github.com/jankeesvw/herdr-space-folders
@@ -61,6 +73,19 @@ Files and licenses
   mods/folders-status/snowflake.svg     MIT, new
   mods/folders-status/split.svg         MIT, new
   mods/folders-status/space-rows.js     MIT, new
+  mods/folders-status/sessions-model.js MIT (session-panel), changed
+  mods/folders-status/usage.js          MIT (session-panel)
+  mods/folders-status/sessions-source.js,
+  mods/folders-status/usage-source.js   MIT (session-panel), changed
+  mods/folders-status/sessions.js       MIT (session-panel main.js), changed;
+                                        new parts MIT
+  mods/folders-status/session-rows.js   MIT, new
+  mods/folders-status/session.svg       MIT, new
+  tools/statusline-bridge.mjs           MIT (session-panel)
+  test/sessions-model.test.js,          MIT (session-panel), changed
+  test/usage.test.js,
+  test/bridge.test.js
+  docs/STATUSLINE.ja.md                 MIT (session-panel), changed
   test/tree.test.js, test/menu.test.js  MIT (herdr-folders), changed
   other files in test/                  MIT, new
   layouts/*.json                        Apache-2.0 (Herdr), changed
